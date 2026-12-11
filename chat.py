@@ -147,12 +147,25 @@ def interactive_chat(
     im_end = "<|im_end|>"
     eot_token = "<|endoftext|>"
 
-    # Load Model (100M config)
-    config = PichuConfig()
-    model = PichuForCausalLM(config).to(device)
+    # Load Model (auto-detect 100M / 500M config from checkpoint)
+    ckpt_data = None
     if os.path.exists(checkpoint_path):
-        model.load_checkpoint(checkpoint_path, map_location=device)
+        ckpt_data = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
+        if isinstance(ckpt_data, dict) and "config" in ckpt_data:
+            config = PichuConfig(**ckpt_data["config"])
+        elif "500m" in checkpoint_path.lower():
+            config = PichuConfig.pichu_500m()
+        else:
+            config = PichuConfig()
+    else:
+        config = PichuConfig.pichu_500m() if "500m" in checkpoint_path.lower() else PichuConfig()
+
+    model = PichuForCausalLM(config)
+    if ckpt_data is not None:
+        model.load_state_dict(ckpt_data["model_state_dict"])
+        del ckpt_data
         print("✅ Checkpoint loaded successfully!")
+    model = model.to(device)
     model.eval()
 
     # Load Vision Module

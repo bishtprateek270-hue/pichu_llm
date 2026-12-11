@@ -183,10 +183,10 @@ def train_500m():
                     x, y = next(data_iter)
 
                 x = x.to(device)
-                y = y.to(device)
 
                 with torch.autocast(device_type=device_type, dtype=autocast_dtype):
-                    outputs = model(input_ids=x, labels=y)
+                    # Pass unshifted labels=x because PichuForCausalLM.forward() shifts labels by +1 internally
+                    outputs = model(input_ids=x, labels=x)
                     loss = outputs["loss"] / args.grad_accum
                 loss.backward()
                 accum_loss += loss.item()
